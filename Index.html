@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thread-the-Needle Thursday</title>
+  <style>
+    :root {
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-soft: #dbeafe;
+      --good: #166534;
+      --good-bg: #dcfce7;
+      --bad: #991b1b;
+      --bad-bg: #fee2e2;
+      --border: #e5e7eb;
+      --shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+ 
+    * { box-sizing: border-box; }
+ 
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+ 
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+ 
+    .hero, .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+    }
+ 
+    .hero {
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+ 
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+    }
+ 
+    h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+    }
+ 
+    .sub {
+      color: var(--muted);
+      margin: 0;
+    }
+ 
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 20px;
+    }
+ 
+    .card {
+      padding: 20px;
+    }
+ 
+    .task-list {
+      margin: 12px 0 0;
+      padding-left: 20px;
+    }
+ 
+    .clues {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+ 
+    .clue {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      cursor: grab;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+ 
+    .clue:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+      border-color: #cbd5e1;
+    }
+ 
+    .clue.dragging {
+      opacity: 0.55;
+      cursor: grabbing;
+    }
+ 
+    .clue.correct {
+      border-color: var(--good);
+      background: var(--good-bg);
+    }
+ 
+    .clue.incorrect {
+      border-color: var(--bad);
+      background: var(--bad-bg);
+    }
+ 
+    .slot-label {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+ 
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+ 
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+ 
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+ 
+    .secondary {
+      background: #eef2ff;
+      color: #3730a3;
+    }
+ 
+    .plain {
+      background: #f3f4f6;
+      color: #111827;
+    }
+ 
+    .status {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 14px;
+      display: none;
+      font-weight: 600;
+    }
+ 
+    .status.show { display: block; }
+    .status.good { background: var(--good-bg); color: var(--good); }
+    .status.bad { background: var(--bad-bg); color: var(--bad); }
+ 
+    .small {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+ 
+    .answer {
+      margin-top: 14px;
+      padding: 14px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 14px;
+      display: none;
+    }
+ 
+    .answer.show { display: block; }
+ 
+    .footer-note {
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-align: center;
+    }
+ 
+    @media (max-width: 800px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+ 
+      h1 {
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>It’s Thread-the-Needle Thursday, everyone.</h1>
+      <p class="sub">Arrange the clues from the broadest description to the most specific one until only one target remains.</p>
+    </section>
+ 
+    <div class="grid">
+      <section class="card">
+        <h2>How to Play</h2>
+        <ol class="task-list">
+          <li>Read all five clue cards.</li>
+          <li>Drag them into the correct stacking order.</li>
+          <li>Start broad and end with the exact target.</li>
+          <li>Click <strong>Check Order</strong> to score your answer.</li>
+        </ol>
+        <p class="small"><strong>Goal:</strong> Each step should narrow the choices until just one object fits.</p>
+ 
+        <div class="controls">
+          <button class="primary" id="checkBtn">Check Order</button>
+          <button class="secondary" id="shuffleBtn">Shuffle</button>
+          <button class="plain" id="showBtn">Show Answer</button>
+        </div>
+ 
+        <div class="status" id="status"></div>
+        <div class="answer" id="answerBox"></div>
+      </section>
+ 
+      <section class="card">
+        <h2>Reorder the Clues</h2>
+        <div class="clues" id="clueList"></div>
+      </section>
+    </div>
+ 
+    <p class="footer-note">Prototype focus: stacking prompts for visual disambiguation.</p>
+  </div>
+ 
+  <script>
+    const correctClues = [
+      "The students in the image.",
+      "The female students in the image.",
+      "The female student who is not sitting.",
+      "The female student who is not sitting and wearing glasses.",
+      "The female student who is not sitting, wearing glasses, and has pigtails."
+    ];
+ 
+    const clueList = document.getElementById('clueList');
+    const status = document.getElementById('status');
+    const answerBox = document.getElementById('answerBox');
+    const checkBtn = document.getElementById('checkBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const showBtn = document.getElementById('showBtn');
+ 
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+ 
+    function renderClues(items) {
+      clueList.innerHTML = '';
+      items.forEach((text, index) => {
+        const clue = document.createElement('div');
+        clue.className = 'clue';
+        clue.draggable = true;
+        clue.dataset.value = text;
+        clue.innerHTML = `
+          <div class="slot-label">Clue ${index + 1}</div>
+          <div>${text}</div>
+        `;
+        addDragEvents(clue);
+        clueList.appendChild(clue);
+      });
+    }
+ 
+    let draggedItem = null;
+ 
+    function addDragEvents(item) {
+      item.addEventListener('dragstart', () => {
+        draggedItem = item;
+        item.classList.add('dragging');
+      });
+ 
+      item.addEventListener('dragend', () => {
+        item.classList.remove('dragging');
+        draggedItem = null;
+      });
+ 
+      item.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        const target = item;
+        if (!draggedItem || draggedItem === target) return;
+ 
+        const rect = target.getBoundingClientRect();
+        const offset = e.clientY - rect.top;
+        const midpoint = rect.height / 2;
+ 
+        if (offset < midpoint) {
+          clueList.insertBefore(draggedItem, target);
+        } else {
+          clueList.insertBefore(draggedItem, target.nextSibling);
+        }
+      });
+    }
+ 
+    function clearMarks() {
+      document.querySelectorAll('.clue').forEach(c => {
+        c.classList.remove('correct', 'incorrect');
+      });
+    }
+ 
+    function currentOrder() {
+      return [...document.querySelectorAll('.clue')].map(el => el.dataset.value);
+    }
+ 
+    function updateLabels() {
+      [...document.querySelectorAll('.clue .slot-label')].forEach((el, i) => {
+        el.textContent = `Clue ${i + 1}`;
+      });
+    }
+ 
+    function checkOrder() {
+      clearMarks();
+      const items = [...document.querySelectorAll('.clue')];
+      let correctCount = 0;
+ 
+      items.forEach((item, index) => {
+        if (item.dataset.value === correctClues[index]) {
+          item.classList.add('correct');
+          correctCount++;
+        } else {
+          item.classList.add('incorrect');
+        }
+      });
+ 
+      status.className = 'status show';
+      if (correctCount === correctClues.length) {
+        status.classList.add('good');
+        status.textContent = 'Excellent. Your stacking order moves cleanly from broad to specific.';
+      } else {
+        status.classList.add('bad');
+        status.textContent = `You got ${correctCount} out of ${correctClues.length} in the correct position. Revise the sequence to improve the narrowing logic.`;
+      }
+    }
+ 
+    function showAnswer() {
+      answerBox.className = 'answer show';
+      answerBox.innerHTML = `
+        <strong>Correct order:</strong>
+        <ol>
+          ${correctClues.map(clue => `<li>${clue}</li>`).join('')}
+        </ol>
+      `;
+    }
+ 
+    function resetGame() {
+      clearMarks();
+      status.className = 'status';
+      status.textContent = '';
+      answerBox.className = 'answer';
+      answerBox.innerHTML = '';
+      renderClues(shuffle(correctClues));
+      updateLabels();
+    }
+ 
+    clueList.addEventListener('dragover', (e) => e.preventDefault());
+    clueList.addEventListener('drop', () => updateLabels());
+ 
+    checkBtn.addEventListener('click', () => {
+      updateLabels();
+      checkOrder();
+    });
+ 
+    shuffleBtn.addEventListener('click', resetGame);
+    showBtn.addEventListener('click', showAnswer);
+ 
+    resetGame();
+  </script>
+</body>
+</html>
